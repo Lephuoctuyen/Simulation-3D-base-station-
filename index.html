@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Trạm 3 sector 3D</title>
+<meta name="claude:search" content="Mô phỏng 3D một trạm phát sóng 4G 700 và 5G ba sector với ba chế độ: hỏi trạm bằng câu thường, bản đồ dây để thử ngắt nguồn hoặc quang xem cell nào mất, và đi theo từng dây từ đỉnh cột xuống cổng BBU. Có bảng đấu nối RRU, AAU, anten, GPS, BBU, DCDU. Còn gọi là digital twin trạm BTS, sơ đồ đấu nối trạm 3D.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700&family=Overpass:wght@400;600;800&family=Phudu:wght@800&family=Plus+Jakarta+Sans:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{--font:"Plus Jakarta Sans",system-ui,sans-serif;--ink:#fff6ea;--dim:#b5cbc8;--card:#102d33;--line:#3a5a5f;--ring:#ffd9a6;background:#35575a;color:var(--ink);font:400 17px/1.45 var(--font);overflow:hidden}
+body[data-m=B]{--font:Overpass,system-ui,sans-serif;--ink:#14171a;--dim:#4d545c;--card:#fff;--line:#14171a;--ring:#0a6fd6;background:#f4f5f6}
+body[data-m=C]{--font:"Be Vietnam Pro",system-ui,sans-serif;--ink:#fff;--dim:#d3dcfa;--card:#163a9c;--line:#6f90ea;--ring:#ffd21f;background:#1f4fd1}
+h1,h2,h3,p,ol,ul{margin:0;padding:0}ol,ul{list-style:none}h1,h2{text-wrap:balance}
+button,select,input{font:inherit;color:inherit}
+button{border:0;border-radius:10px;min-height:44px;padding:0 16px;background:var(--card);cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.app{position:relative;height:100vh;height:100dvh;overflow:hidden}
+.bar{position:absolute;inset:0 0 auto 0;height:68px;z-index:4;display:flex;align-items:center;gap:10px;padding:0 24px;pointer-events:none}
+.bar>*{pointer-events:auto}
+.bar .nm{font-weight:700;font-size:19px;margin-right:14px}
+.modes{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--card)}
+.modes button{background:transparent;min-height:40px;border-radius:10px;padding:0 16px;font-weight:500}
+.modes button[aria-current]{background:#ffd9a6;color:#10201f;font-weight:700}
+[data-m=B] .modes{background:#e3e6ea}[data-m=B] .modes button[aria-current]{background:#14171a;color:#fff}
+[data-m=C] .modes button[aria-current]{background:#ffd21f;color:#0d1f57}
+.bar .s{display:none}
+.bar .sp{flex:1}[data-m=B] #home,[data-m=C] #home{display:none}
+[data-m=B] #bTab{background:#e3e6ea}
+claude-share,claude-comment{--claude-color:var(--ink);--claude-height:40px;--claude-radius:10px;--claude-font-family:var(--font)}
+#stage{position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:grab}
+#stage:active{cursor:grabbing}
+#stage canvas{display:block;position:absolute;inset:0}
+[data-m=B] #stage{top:68px;right:auto;width:24%}
+[data-m=C] #stage{left:540px}
+#labels{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.lb{position:absolute;left:0;top:0;display:none;white-space:nowrap;font-size:14px;line-height:1.2;font-weight:500;background:#102d33;color:#fff6ea;padding:4px 9px;border-radius:6px;will-change:transform}
+[data-m=B] .lb{background:#fff;color:#14171a;padding:5px 8px 2px}[data-m=C] .lb{background:#163a9c;color:#fff}
+.lb.hot{background:#ff7a5c!important;color:#10201f!important;font-weight:700;font-size:16px;padding:6px 12px}
+[data-m=B] .lb.hot{background:#14171a!important;color:#fff!important;padding:8px 12px 4px}[data-m=C] .lb.hot{background:#ffd21f!important;color:#0d1f57!important}
+.lb.dead{background:#14171a!important;color:#fff!important;font-weight:600}
+#wait{position:absolute;right:20px;bottom:20px;background:var(--card);color:var(--ink);padding:12px 16px;border-radius:10px;font-size:15px;z-index:2}
+#wait progress{display:block;width:210px;margin-top:8px;accent-color:#ff7a5c}
+
+/* A */
+#pA{position:absolute;left:24px;top:76px;bottom:24px;width:min(620px,46vw);display:flex;flex-direction:column;gap:12px;pointer-events:none;z-index:2}
+#pA>*{pointer-events:auto}
+#hero{pointer-events:none;padding-top:34px}
+#hero h1{font-size:clamp(38px,5vw,74px);line-height:1.04;font-weight:700;letter-spacing:-.025em}
+#hero p{margin-top:18px;font-size:19px;max-width:25em}
+#sug{margin-top:auto;background:var(--card);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px}
+#ans{background:var(--card);border-radius:16px;padding:22px 24px;width:min(480px,100%);overflow:auto;display:flex;flex-direction:column;gap:14px;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#6d8f91 transparent}
+#ans>*{flex:none}
+#ans h1{font-size:29px;line-height:1.16;font-weight:700;letter-spacing:-.01em}
+#ans .q,#ans .src{color:var(--dim)}#ans .src{font-size:15px}#ans .note{font-weight:700;color:#ffd9a6}
+.steps li{border-top:1px solid var(--line)}
+.steps button{width:100%;display:flex;gap:14px;align-items:flex-start;text-align:left;background:transparent;border-radius:8px;padding:12px 6px 12px 0;line-height:1.35}
+.steps i{flex:none;width:30px;height:30px;border-radius:50%;background:#2c5259;display:grid;place-items:center;font-style:normal;font-weight:700}
+.steps [aria-current] i{background:#ffd9a6;color:#10201f}.steps [aria-current]{font-weight:700}
+.steps small{display:block;color:var(--dim);font-size:15px;font-weight:400;margin-top:2px}
+.chain li{position:relative;padding:5px 0 5px 28px}.chain li::before{content:"";position:absolute;left:0;top:10px;width:14px;height:14px;box-sizing:border-box;border-radius:50%;border:3px solid #fff6ea}
+.chain li::after{content:"";position:absolute;left:5px;top:24px;bottom:-10px;width:4px;background:#6d8f91}.chain li:last-child::after{display:none}
+.chain li.w::before{border-radius:3px;border-color:var(--c);background:var(--c)}
+.plain{list-style:decimal;padding-left:22px}.plain li{padding:4px 0}
+.warn{background:#ffd9a6;color:#10201f;border-radius:10px;padding:11px 14px;font-size:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.wchip{font-weight:700;background:#234a51;border-bottom:4px solid var(--c);border-radius:8px;padding:0 12px;min-width:54px}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.pri{flex:1 1 auto;font-weight:700;min-height:50px;background:#ffd9a6;color:#10201f}.sec{flex:1 1 auto;min-height:50px;background:#234a51}
+.next{display:flex;flex-direction:column;gap:8px}
+.ques{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid #6d8f91;background:transparent;padding:8px 14px;min-height:46px;line-height:1.3}.ques span{flex:1}.ques:hover{background:#1c4148}
+#ask{margin:0;margin-top:auto;display:flex;gap:8px;background:#fff6ea;border-radius:16px;padding:7px;color:#10201f;flex:none}
+#sug:not([hidden])~#ask{margin-top:0}
+#ask input{flex:1;min-height:50px;border:0;background:transparent;padding:0 14px;font-size:18px;outline-offset:-3px}
+#ask input::placeholder{color:#5d6664}
+#ask button{background:#102d33;color:#fff6ea;font-weight:700;padding:0 24px}
+
+/* B */
+#pB{position:absolute;left:24%;right:0;top:68px;bottom:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;padding:0 24px 16px 0;z-index:2}
+.mapbox{overflow:hidden;display:flex}
+#map{display:block;width:100%;height:100%;font-family:var(--font)}
+#map .room{fill:#e3e6ea}
+#map .ln{fill:none;stroke-width:5;stroke-linecap:round;transition:stroke .3s}
+#map .hit{fill:none;stroke:transparent;stroke-width:13;cursor:pointer;pointer-events:stroke}
+#map .hit:hover{stroke:#14171a22}
+#map .dv{cursor:pointer}#map .dv rect{fill:#fff;stroke:#14171a;stroke-width:4;transition:.3s}#map .dv text{fill:#14171a;font-weight:800;font-size:16px;text-anchor:middle}#map .dv .pt{font-size:13px;font-weight:600}
+#map .dv:hover rect{fill:#fff3b0}#map .dv.off rect{fill:#e3e6ea;stroke:#a3a9b1}#map .dv.off text{fill:#5a616a}
+#map .tx{fill:#14171a}#map .big{font-size:22px;font-weight:800}#map .sm{font-size:13px;font-weight:600;fill:#4d545c}#map .md{font-size:15px;font-weight:600;fill:#4d545c}#map .rm{font-size:18px;font-weight:800}
+.side{display:flex;flex-direction:column;gap:12px;overflow:auto;padding:4px 4px 12px;scrollbar-width:thin}
+.side>*{flex:none}
+.side h1{font-size:28px;line-height:1.1;font-weight:800}
+#togs{display:flex;flex-direction:column;gap:7px}
+.tog{display:flex;align-items:center;gap:12px;text-align:left;border:2px solid #14171a;border-radius:8px;background:#fff;min-height:46px;padding:2px 14px}.tog span{padding-top:3px}.tog i{flex:none;width:24px;height:7px;border-radius:4px;outline:2px solid #fff}
+.tog[aria-pressed=true]{background:#14171a;color:#fff}
+#pB select{width:100%;min-height:46px;border:2px solid #14171a;border-radius:8px;background:#fff;padding:3px 10px 0}
+.res{background:#fff;border-radius:12px;padding:16px 18px 18px;display:flex;flex-direction:column;gap:10px}
+.res h2{font-size:24px;line-height:1.12;font-weight:800}
+.cells{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.cells div{display:flex;flex-direction:column;align-items:center;padding:8px 0 5px;border-radius:6px;background:#d9e8f8;color:#14171a;line-height:1.25}.cells span{font-size:14px}.cells .mid{background:#ffd899}.cells .no{background:#14171a;color:#fff}
+#ans .cells .no{background:#000;color:#fff}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:15px}.key span{display:flex;align-items:center;gap:8px}.key i{width:24px;height:6px;border-radius:3px}
+.fine{font-size:15px;color:var(--dim)}
+.chipsB{position:absolute;left:12px;right:12px;bottom:12px;display:none;gap:6px;z-index:2}[data-m=B] .chipsB{display:flex}
+.chipsB button{flex:1 1 0;white-space:nowrap;padding:3px 4px 0;min-height:44px;border-radius:8px;border:2px solid #14171a;background:#fff;color:#14171a;font-size:14px}.chipsB [aria-pressed=true]{background:#14171a;color:#fff}
+#strip{display:none}
+
+/* C */
+#pC{position:absolute;left:0;top:68px;bottom:0;width:540px;padding:8px 24px 28px 24px;display:flex;flex-direction:column;gap:20px;font-size:19px;line-height:1.5;z-index:2}
+.fol{display:flex;align-items:center;gap:12px}
+.fol select{flex:1;font-weight:700;min-height:48px;padding:0 12px;border:0;border-radius:8px;background:#ffd21f;color:#0d1f57}.fol option,.fol optgroup{background:#fff;color:#0d1f57}
+.jour{flex:1;display:flex;gap:20px;min-height:0}
+#rail{flex:none;width:124px;display:flex;flex-direction:column;padding-top:4px}
+#rail li{flex:1;position:relative}#rail li:last-child{flex:none}
+#rail li:not(:last-child)::before{content:"";position:absolute;left:16px;top:22px;width:5px;height:100%;background:#6f90ea}#rail li.done::before{background:#ffd21f!important}
+#rail button{position:relative;display:flex;align-items:center;gap:12px;padding:0 6px 0 5px;background:transparent;font-weight:700;white-space:nowrap}
+#rail i{width:27px;height:27px;border-radius:50%;border:5px solid #9fb6f5;background:#1f4fd1}#rail .done i{border-color:#ffd21f}#rail .now i{border-color:#ffd21f;background:#ffd21f}
+.say{flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px;overflow:auto;scrollbar-width:thin}
+.say>*{flex:none}
+#cH{font-family:Phudu,"Be Vietnam Pro",sans-serif;font-weight:800;font-size:104px;line-height:.92;color:#ffd21f;font-variant-numeric:tabular-nums}
+.big1{display:flex;align-items:baseline;gap:10px;color:#ffd21f;font-weight:700;font-size:46px;line-height:1}
+#cT{font-family:Phudu,"Be Vietnam Pro",sans-serif;font-weight:800;font-size:42px;line-height:1.08}
+#cD{min-height:6em}
+#cN{display:none;font-size:15px;color:var(--dim)}
+.seg{display:flex;gap:4px;background:#163a9c;border-radius:12px;padding:4px;font-size:17px}
+.seg button{flex:1;background:transparent;font-weight:700;border-radius:8px}.seg [aria-pressed=true]{background:#fff;color:#0d1f57}
+.nav{display:flex;gap:10px}.nav button{min-height:58px;font-weight:700;flex:1;background:transparent;border:2px solid #fff}#dn{flex:2;background:#fff;color:#0d1f57}
+
+/* bảng */
+dialog{border:0;padding:0;width:100vw;max-width:none;height:100dvh;max-height:none;background:#f4f5f6;color:#14171a;font:400 17px/1.5 Overpass,system-ui,sans-serif;overflow:auto}
+.dh{position:sticky;top:0;z-index:2;background:#14171a;color:#fff;display:flex;align-items:center;gap:16px;padding:10px max(16px,4vw)}.dh h1{flex:1;font-size:24px;font-weight:800;line-height:1.1}.dh button{background:#fff;color:#14171a;font-weight:700}
+.band{padding:28px max(16px,4vw);max-width:1360px;margin:auto}.band h2{font-size:28px;font-weight:800;line-height:1.1;margin-bottom:6px}.band>p{margin-bottom:16px;max-width:66ch;color:#4d545c}
+#face{overflow-x:auto}#face svg{display:block;width:100%;min-width:720px;font:500 14px Overpass,sans-serif;fill:#14171a}#face .p{cursor:pointer}#face .p:hover rect{stroke-width:4}
+table{width:100%;border-collapse:collapse}th{text-align:start;font-weight:600;color:#4d545c;border-bottom:3px solid #14171a;padding:6px 12px 6px 0}td{border-bottom:1px solid #c6cbd1;padding:9px 12px 9px 0;vertical-align:top}
+table .wchip{background:#e3e6ea;color:#14171a}
+.chk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px 32px;margin-top:14px}.chk b{display:block;font-weight:800}
+@media(max-width:700px){thead{display:none}tr{display:grid;grid-template-columns:78px minmax(0,1fr);padding:10px 0;border-bottom:1px solid #c6cbd1}td{border:0;padding:1px 0;grid-column:2}td:first-child{grid-column:1;grid-row:1/5}td[data-l]::before{content:attr(data-l) ": ";color:#4d545c}}
+
+@media(max-width:1240px){.bar .nm{display:none}}
+@media(min-width:1000px) and (max-width:1240px){#pB{grid-template-columns:minmax(0,1fr) 300px}}
+@media(min-width:1000px) and (max-height:760px){#cH{font-size:76px}#cT{font-size:32px}#pC{gap:12px;font-size:17px}#hero{padding-top:8px}#cD{min-height:4.6em}}
+@media(max-width:999px){
+body{font-size:16px}
+.bar{height:60px;padding:0 10px;gap:6px}.modes{flex:1}.modes button{flex:1;padding:0 4px;font-size:15px}.bar .l{display:none}.bar .s{display:inline}
+#bTab{padding:0 12px;font-size:15px}.bar .sp{display:none}#home{position:absolute;right:10px;top:66px}claude-comment{display:none}
+#pA{left:0;right:0;top:auto;bottom:0;width:auto;max-height:62dvh;gap:0;background:var(--card);border-radius:20px 20px 0 0;padding:14px 14px max(12px,env(safe-area-inset-bottom))}
+#hero{position:fixed;top:60px;left:16px;right:16px;padding-top:8px}#hero h1{font-size:33px}#hero p{display:none}
+#sug{padding:0 0 10px;background:none}#sug .ques:nth-child(n+4){display:none}
+#ans{width:auto;padding:4px 4px 12px;border-radius:0;background:none;gap:12px}#ans h1{font-size:24px}
+#ask{padding:5px}#ask input{min-height:46px;font-size:16px}
+[data-m=B] #stage{top:60px;width:100%;height:34dvh}[data-m=B] .app{overflow:hidden}
+#pB{left:0;top:calc(60px + 34dvh);display:flex;flex-direction:column;gap:0;overflow:auto;padding:0 0 20px}#pB>*{flex:none}#pB .side{order:-1}
+.side{overflow:visible;padding:14px 16px}.mapbox{overflow-x:auto;padding:0 16px}#map{width:800px;height:auto;flex:none}
+.side h1{font-size:25px;order:-2}.res{order:-1;background:#14171a;color:#fff}.res .fine{color:#c3c8ce}
+.res .cells .no{background:#ff6b57;color:#14171a}
+#strip:not([hidden]){display:block;padding:4px 0 0 2px}#strip li{position:relative;padding:0 0 18px 44px;line-height:1.25}#strip li::before{content:"";position:absolute;left:0;top:0;width:28px;height:28px;border:4px solid #14171a;border-radius:50%;background:#fff;z-index:1}#strip li::after{content:"";position:absolute;left:10px;top:28px;bottom:0;border-left:7px solid #c3c8ce}#strip li.cut::after{border-left:7px dotted #14171a}#strip li:last-child::after{display:none}#strip li.off::before{border-color:#a3a9b1;background:#e3e6ea}#strip strong{display:block;font-weight:800;padding-top:4px}#strip span,#strip em{display:block;font-style:normal;font-size:15px;color:#4d545c}
+.chipsB{left:8px;right:8px;bottom:8px}
+[data-m=C] #stage{left:0;top:60px;bottom:auto;height:44dvh}
+#pC{top:calc(60px + 44dvh);width:auto;right:0;padding:12px 16px max(12px,env(safe-area-inset-bottom));gap:10px;font-size:16px}
+#rail{display:none}.say{justify-content:flex-start;gap:8px}#cN{display:block}#cH{font-size:58px}.big1{font-size:26px}#cT{font-size:27px}#cD{min-height:0}.fol select{min-height:44px}.seg{font-size:15px}.seg button{min-height:40px;padding:0 6px}.nav button{min-height:50px}
+}
+@media(max-width:380px){#bTab{padding:0 8px}}
+</style>
+</head>
+<body data-m="A">
+<div class="app">
+<header class="bar"><span class="nm">Trạm 3 sector</span>
+<nav class="modes" aria-label="Chế độ xem"><button type="button" data-m="A">Hỏi trạm</button><button type="button" data-m="B"><span class="l">Bản đồ dây</span><span class="s">Bản đồ</span></button><button type="button" data-m="C"><span class="l">Đi theo dây</span><span class="s">Theo dây</span></button></nav>
+<span class="sp"></span><button type="button" id="home" hidden>Về toàn trạm</button>
+<button type="button" id="bTab"><span class="l">Bảng đấu nối</span><span class="s">Bảng</span></button>
+<claude-comment></claude-comment><claude-share></claude-share></header>
+<main>
+<div id="stage"><div id="labels"></div><div class="chipsB" role="group" aria-label="Góc nhìn"><button type="button" id="bA">Chỗ ngắt</button><button type="button" id="bR">Toàn tuyến</button><button type="button" id="bS">Toàn trạm</button></div><div id="wait" role="status">Đang tải RRU, AAU, anten<progress id="bar"></progress></div></div>
+<section id="pA" aria-label="Hỏi trạm"><div id="hero"><h1>Bạn cần tìm gì ở trạm này?</h1><p>Hỏi như nói chuyện, hoặc bấm vào một dây. Trạm tự bay tới chỗ cần xem và làm mờ những dây không liên quan.</p></div>
+<div id="sug"></div><div id="ans" aria-live="polite" hidden></div>
+<form id="ask"><input id="q" type="text" autocomplete="off" enterkeyhint="search" aria-label="Hỏi về trạm" placeholder="Hỏi về dây, cổng, thiết bị, lỗi"><button type="submit">Hỏi</button></form></section>
+<section id="pB" aria-label="Bản đồ dây" hidden><div class="mapbox"><svg id="map" viewBox="0 0 800 804" role="group" aria-label="Bản đồ dây của trạm, bấm vào một dây để thử ngắt"><rect class="room" x="20" y="512" width="764" height="284" rx="12"/><path class="ln" data-l="P4.1" d="M110 626L110 559Q110 548 121 548L311 548Q322 548 322 537L322 383Q322 372 311 372L90 372Q79 372 79 361L79 216"/><path class="ln" data-l="P3.1" d="M332 626L332 371Q332 360 321 360L200 360Q189 360 189 349L189 156"/><path class="ln" data-l="P4.2" d="M140 626L140 571Q140 560 151 560L331 560Q342 560 342 549L342 288.5Q342 282 335.5 282L335.5 282Q329 282 329 275.5L329 216"/><path class="ln" data-l="P3.2" d="M352 626L352 279Q352 268 363 268L428 268Q439 268 439 257L439 156"/><path class="ln" data-l="P4.3" d="M170 626L170 583Q170 572 181 572L351 572Q362 572 362 561L362 323Q362 312 373 312L568 312Q579 312 579 301L579 216"/><path class="ln" data-l="P3.3" d="M372 626L372 335Q372 324 383 324L678 324Q689 324 689 313L689 156"/><path class="ln" data-l="F4" d="M500 634L500 619Q500 608 489 608L419 608Q408 608 408 597L408 359Q408 348 397 348L102 348Q91 348 91 337L91 216"/><path class="ln" data-l="F1" d="M634 634L634 607Q634 596 623 596L429 596Q418 596 418 585L418 347Q418 336 407 336L212 336Q201 336 201 325L201 156"/><path class="ln" data-l="F5" d="M478 634L478 595Q478 584 467 584L439 584Q428 584 428 573L428 265Q428 254 417 254L352 254Q341 254 341 243L341 216"/><path class="ln" data-l="F2" d="M612 634L612 583Q612 572 601 572L449 572Q438 572 438 561L438 288.5Q438 282 444.5 282L444.5 282Q451 282 451 275.5L451 156"/><path class="ln" data-l="F6" d="M456 634L456 564Q456 560 452 560L452 560Q448 560 448 556L448 371Q448 360 459 360L580 360Q591 360 591 349L591 216"/><path class="ln" data-l="F3" d="M590 634L590 559Q590 548 579 548L469 548Q458 548 458 537L458 383Q458 372 469 372L690 372Q701 372 701 361L701 156"/><path class="ln" data-l="P1" d="M110 742L110 668"/><path class="ln" data-l="P2" d="M352 742L352 668"/><path class="ln" data-l="P5" d="M210 668L210 695Q210 706 221 706L439 706Q450 706 450 695L450 684"/><path class="ln" data-l="F7" d="M526 684L526 745Q526 756 537 756L560 756"/><path class="ln" data-l="F8" d="M654 756L690 756"/><path class="ln" data-l="S1" d="M738 462L738 634"/><path class="ln" data-l="S2" d="M700 658L658 658"/><path class="ln" data-l="S3" d="M546 658L572 658"/><path class="ln" data-l="R1.1" d="M85 100L85 176"/><path class="ln" data-l="R1.2" d="M335 100L335 176"/><path class="ln" data-l="R1.3" d="M585 100L585 176"/><text class="tx big" x="140" y="38" text-anchor="middle">Sector 1</text><g class="dv" data-d="N1"><rect x="35" y="60" width="100" height="40" rx="20"/><text x="85" y="86">Anten 700</text></g><g class="dv" data-d="U1"><rect x="39" y="176" width="92" height="40" rx="20"/><text x="85" y="202">RRU 1</text></g><g class="dv" data-d="A1"><rect x="149" y="116" width="92" height="40" rx="20"/><text x="195" y="142">AAU 1</text></g><text class="tx sm" x="73" y="236" text-anchor="end">P4.1</text><text class="tx sm" x="98" y="236" text-anchor="start">F4</text><text class="tx sm" x="183" y="236" text-anchor="end">P3.1</text><text class="tx sm" x="208" y="236" text-anchor="start">F1</text><text class="tx big" x="390" y="38" text-anchor="middle">Sector 2</text><g class="dv" data-d="N2"><rect x="285" y="60" width="100" height="40" rx="20"/><text x="335" y="86">Anten 700</text></g><g class="dv" data-d="U2"><rect x="289" y="176" width="92" height="40" rx="20"/><text x="335" y="202">RRU 2</text></g><g class="dv" data-d="A2"><rect x="399" y="116" width="92" height="40" rx="20"/><text x="445" y="142">AAU 2</text></g><text class="tx sm" x="323" y="236" text-anchor="end">P4.2</text><text class="tx sm" x="348" y="236" text-anchor="start">F5</text><text class="tx sm" x="433" y="236" text-anchor="end">P3.2</text><text class="tx sm" x="458" y="236" text-anchor="start">F2</text><text class="tx big" x="640" y="38" text-anchor="middle">Sector 3</text><g class="dv" data-d="N3"><rect x="535" y="60" width="100" height="40" rx="20"/><text x="585" y="86">Anten 700</text></g><g class="dv" data-d="U3"><rect x="539" y="176" width="92" height="40" rx="20"/><text x="585" y="202">RRU 3</text></g><g class="dv" data-d="A3"><rect x="649" y="116" width="92" height="40" rx="20"/><text x="695" y="142">AAU 3</text></g><text class="tx sm" x="573" y="236" text-anchor="end">P4.3</text><text class="tx sm" x="598" y="236" text-anchor="start">F6</text><text class="tx sm" x="683" y="236" text-anchor="end">P3.3</text><text class="tx sm" x="708" y="236" text-anchor="start">F3</text><text class="tx md" x="36" y="452" text-anchor="start">Thang cáp dọc cột:</text><text class="tx md" x="36" y="472" text-anchor="start">6 dây nguồn, 6 dây quang</text><text class="tx rm" x="36" y="540" text-anchor="start">Phòng máy</text><g class="dv" data-d="D4"><rect x="60" y="622" width="180" height="50" rx="8"/><text x="150" y="662">DCDU 4G, Load</text><text class="pt" x="110" y="640">2</text><text class="pt" x="140" y="640">3</text><text class="pt" x="170" y="640">4</text><text class="pt" x="210" y="640">5</text></g><g class="dv" data-d="D5"><rect x="290" y="622" width="124" height="50" rx="8"/><text x="352" y="662">DCDU 5G</text><text class="pt" x="332" y="640">2</text><text class="pt" x="352" y="640">3</text><text class="pt" x="372" y="640">4</text></g><g class="dv" data-d="B4"><rect x="432" y="626" width="118" height="58" rx="8"/><text x="491" y="674">BBU trên</text><text class="pt" x="456" y="644">3</text><text class="pt" x="478" y="644">2</text><text class="pt" x="500" y="644">1</text><text class="pt" x="526" y="644">TĐ</text></g><g class="dv" data-d="B5"><rect x="568" y="626" width="92" height="58" rx="8"/><text x="614" y="674">BBU dưới</text><text class="pt" x="590" y="644">3</text><text class="pt" x="612" y="644">2</text><text class="pt" x="634" y="644">1</text></g><g class="dv" data-d="T4"><rect x="54" y="738" width="130" height="40" rx="8"/><text x="119" y="763">Tủ nguồn 4G</text></g><g class="dv" data-d="T5"><rect x="287" y="738" width="130" height="40" rx="8"/><text x="352" y="763">Tủ nguồn 5G</text></g><g class="dv" data-d="RT"><rect x="556" y="738" width="102" height="40" rx="8"/><text x="607" y="763">Router</text></g><g class="dv" data-d="NW"><rect x="686" y="738" width="90" height="40" rx="8"/><text x="731" y="763">Mạng</text></g><g class="dv" data-d="GP"><rect x="700" y="422" width="76" height="40" rx="20"/><text x="738" y="448">GPS</text></g><g class="dv" data-d="GM"><rect x="696" y="634" width="82" height="46" rx="8"/><text x="737" y="662">Module</text></g><path class="hit" data-l="P4.1" d="M110 626L110 559Q110 548 121 548L311 548Q322 548 322 537L322 383Q322 372 311 372L90 372Q79 372 79 361L79 216"/><path class="hit" data-l="P3.1" d="M332 626L332 371Q332 360 321 360L200 360Q189 360 189 349L189 156"/><path class="hit" data-l="P4.2" d="M140 626L140 571Q140 560 151 560L331 560Q342 560 342 549L342 288.5Q342 282 335.5 282L335.5 282Q329 282 329 275.5L329 216"/><path class="hit" data-l="P3.2" d="M352 626L352 279Q352 268 363 268L428 268Q439 268 439 257L439 156"/><path class="hit" data-l="P4.3" d="M170 626L170 583Q170 572 181 572L351 572Q362 572 362 561L362 323Q362 312 373 312L568 312Q579 312 579 301L579 216"/><path class="hit" data-l="P3.3" d="M372 626L372 335Q372 324 383 324L678 324Q689 324 689 313L689 156"/><path class="hit" data-l="F4" d="M500 634L500 619Q500 608 489 608L419 608Q408 608 408 597L408 359Q408 348 397 348L102 348Q91 348 91 337L91 216"/><path class="hit" data-l="F1" d="M634 634L634 607Q634 596 623 596L429 596Q418 596 418 585L418 347Q418 336 407 336L212 336Q201 336 201 325L201 156"/><path class="hit" data-l="F5" d="M478 634L478 595Q478 584 467 584L439 584Q428 584 428 573L428 265Q428 254 417 254L352 254Q341 254 341 243L341 216"/><path class="hit" data-l="F2" d="M612 634L612 583Q612 572 601 572L449 572Q438 572 438 561L438 288.5Q438 282 444.5 282L444.5 282Q451 282 451 275.5L451 156"/><path class="hit" data-l="F6" d="M456 634L456 564Q456 560 452 560L452 560Q448 560 448 556L448 371Q448 360 459 360L580 360Q591 360 591 349L591 216"/><path class="hit" data-l="F3" d="M590 634L590 559Q590 548 579 548L469 548Q458 548 458 537L458 383Q458 372 469 372L690 372Q701 372 701 361L701 156"/><path class="hit" data-l="P1" d="M110 742L110 668"/><path class="hit" data-l="P2" d="M352 742L352 668"/><path class="hit" data-l="P5" d="M210 668L210 695Q210 706 221 706L439 706Q450 706 450 695L450 684"/><path class="hit" data-l="F7" d="M526 684L526 745Q526 756 537 756L560 756"/><path class="hit" data-l="F8" d="M654 756L690 756"/><path class="hit" data-l="S1" d="M738 462L738 634"/><path class="hit" data-l="S2" d="M700 658L658 658"/><path class="hit" data-l="S3" d="M546 658L572 658"/><path class="hit" data-l="R1.1" d="M85 100L85 176"/><path class="hit" data-l="R1.2" d="M335 100L335 176"/><path class="hit" data-l="R1.3" d="M585 100L585 176"/></svg></div>
+<div class="side"><h1>Nếu ngắt chỗ này thì mất gì?</h1><div id="togs"></div>
+<select id="cutSel" aria-label="Chọn dây khác để thử ngắt"><option value="">Chọn dây khác để thử ngắt</option></select>
+<div class="res" aria-live="polite"><h2 id="rHead"></h2><p id="rBody"></p><div id="rCells"></div></div>
+<ol id="strip" hidden></ol>
+<div class="key"><span><i style="background:#e2231a"></i>Nguồn DC</span><span><i style="background:#0a6fd6"></i>Quang</span><span><i style="background:#f08a00"></i>GPS</span><span><i style="background:#8b3fc7"></i>RF</span></div>
+<p class="fine">Kết quả suy từ bảng đấu nối, không phải đo thật.</p></div></section>
+<section id="pC" aria-label="Đi theo dây" hidden><div class="fol"><label for="folSel">Đi theo dây</label><select id="folSel"></select></div>
+<div class="jour"><ol id="rail" aria-label="Các chặng theo độ cao"></ol><div class="say"><p id="cN"></p><div class="big1"><span id="cH">26</span>m</div><h1 id="cT"></h1><p id="cD" aria-live="polite"></p></div></div>
+<div class="seg" role="group" aria-label="Mức giải thích"><button type="button" id="lvN">Người mới</button><button type="button" id="lvK">Kỹ sư</button><button type="button" id="bSam" aria-pressed="false">Mẫu đầu nối</button></div>
+<div class="nav"><button type="button" id="up">Quay lại</button><button type="button" id="dn">Đi tiếp</button></div></section>
+</main></div>
+<dialog id="dlg" aria-labelledby="dT"><div class="dh"><h1 id="dT">Bảng đấu nối</h1><button type="button" id="dlgX">Đóng</button></div>
+<section class="band"><h2>Dây nào vào cổng nào trên BBU</h2><p>Cổng cell đếm từ phải sang trái: 1, 2, 3. Riêng card trên có cổng TĐ nằm ngoài cùng. Bấm một ô để bay tới cổng đó.</p><div id="face"></div></section>
+<section class="band"><h2>Toàn bộ dây</h2><p>Mã T là tiếp địa bổ sung theo thông lệ lắp đặt, trích đoạn tài liệu không vẽ.</p><table><thead><tr><th>Mã</th><th>Từ</th><th>Đến</th><th>Dây và đầu nối</th></tr></thead><tbody id="tb"></tbody></table></section>
+<section class="band"><h2>Cần xác nhận tại trạm</h2><ul class="chk">
+<li><b>Load 5 là Baseband nào</b>Phần chữ ghi Baseband 5G, nhãn trên ảnh ghi Baseband 4G. Mô hình theo bảng: DCDU 4G, Load 5 cấp BBU.</li>
+<li><b>Cổng OPT0 trên AAU</b>Chữ khắc dưới các nắp đen bị mờ trong ảnh. Mô hình chọn nắp sát tấm đèn RUN/ALM.</li>
+<li><b>Cổng OP1 trên RRU</b>Khoang có hai cổng quang, ảnh không thấy nhãn. Mô hình chọn cổng phía dưới.</li>
+<li><b>Jumper RF</b>RRU có ANT1 đến ANT4, anten có 4 cổng nên mô hình nối thẳng 1-1. Thứ tự cổng và loại đầu 4.3-10 là phỏng đoán.</li>
+<li><b>Loại cột và mặt bằng</b>Cột giàn 31 m, phòng máy và vị trí tủ là phương án mẫu. Độ cao, góc azimuth và tilt lấy từ sơ đồ bạn gửi.</li>
+<li><b>Màu dây ngoài trời</b>Màu lõi nguồn BBU theo ảnh tài liệu. Màu các dây còn lại trong trang chỉ để phân nhóm.</li></ul></section></dialog>
+<script src="three.min.js" onerror="document.getElementById('wait').textContent='Thiếu file three.min.js. Nếu mở từ file tải về, hãy giải nén toàn bộ zip rồi mở index.html.'"></script>
+<script src="bbu.js"></script>
+<script src="scene.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
